@@ -47,11 +47,11 @@ jobs:
       - name: Zip distribution
         run: Compress-Archive -Path dist/chembalancer -DestinationPath chembalancer-windows.zip
 
-      - name: Upload build artifact
+      - name: Upload build artifact (zip)
         uses: actions/upload-artifact@v4
         with:
           name: chembalancer-windows
-          path: dist/chembalancer
+          path: chembalancer-windows.zip
 
   build-linux:
     runs-on: ubuntu-latest
@@ -80,14 +80,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download Windows build (zip)
+        uses: actions/download-artifact@v4
         with:
           name: chembalancer-windows
-          path: dist/
+          path: release/
 
-      - name: Create release
+      - name: Create GitHub release (发行版)
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-        files: |
-          dist/**
+          files: |
+            release/chembalancer-windows.zip
