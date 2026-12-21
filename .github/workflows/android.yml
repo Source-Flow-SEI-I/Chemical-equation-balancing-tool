@@ -19,19 +19,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK + NDK + CMake
-        uses: uraimo/setup-android@v2
-        with:
-          api-level: "34"
-          build-tools: "34.0.0"
-          ndk: "26.1.10909125"
-          cmake: "3.22.1"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          distribution: gradle
-          gradle-version: "8.7"
+      - name: Install SDK packages (platform, build-tools, NDK, CMake)
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Install Gradle 8.7
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip -O /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /opt/
+          ln -sf /opt/gradle-8.7/bin/gradle /usr/local/bin/gradle
+          gradle --version
 
       - name: Create ephemeral release keystore
         run: |

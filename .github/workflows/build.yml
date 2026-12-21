@@ -22,21 +22,21 @@ jobs:
         run: python -m pip install pyinstaller
 
       - name: Build C++ shared library + CLI (MSVC)
-        shell: powershell
+        shell: cmd
         run: |
-          $vs = & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw "Visual Studio C++ toolchain not found" }
-          Write-Host "Visual Studio at: $vs"
-          Import-Module (Join-Path $vs "Common7Tools\VsDevShell.ps1")
-          Enter-VsDevShell -ShellMode -DevCmdArguments "-arch=x64" | Out-Null
+          for /f "usebackq tokens=*" %%i in (`"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          if "%VSDIR%"=="" ( echo Visual Studio not found & exit /b 1 )
+          echo Visual Studio at: %VSDIR%
+          call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
           cl /nologo /LD /O2 /std:c++17 /EHsc /DCHEM_BALANCER_EXPORTS /link /IMPLIB:chembalancer.lib src\balancer.cpp src\c_api.cpp /Fe:chembalancer.dll
           cl /nologo /O2 /std:c++17 /EHsc src\main.cpp chembalancer.lib /Fe:chembalancer_cli.exe
 
       - name: CLI smoke test
+        shell: cmd
         run: |
-          ./chembalancer_cli.exe "H2 + O2 -> H2O"
-          ./chembalancer_cli.exe "Al + H2SO4 -> Al2(SO4)3 + H2"
-          ./chembalancer_cli.exe "KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2"
+          chembalancer_cli.exe "H2 + O2 -> H2O"
+          chembalancer_cli.exe "Al + H2SO4 -> Al2(SO4)3 + H2"
+          chembalancer_cli.exe "KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2"
 
       - name: Verify DLL loads from Python
         run: python -c "import app; print(app.balance('Fe + O2 -> Fe2O3'))"
