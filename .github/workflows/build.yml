@@ -28,8 +28,8 @@ jobs:
           if "%VSDIR%"=="" ( echo Visual Studio not found & exit /b 1 )
           echo Visual Studio at: %VSDIR%
           call "%VSDIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
-          cl /nologo /LD /O2 /std:c++17 /EHsc /DCHEM_BALANCER_EXPORTS /link /IMPLIB:chembalancer.lib src\balancer.cpp src\c_api.cpp /Fe:chembalancer.dll
-          cl /nologo /O2 /std:c++17 /EHsc src\main.cpp chembalancer.lib /Fe:chembalancer_cli.exe
+          cl /nologo /LD /O2 /std:c++17 /EHsc /DCHEM_BALANCER_EXPORTS /Fe:chembalancer.dll src\balancer.cpp src\c_api.cpp
+          cl /nologo /O2 /std:c++17 /EHsc /DCHEM_BALANCER_EXPORTS /Fe:chembalancer_cli.exe src\main.cpp src\balancer.cpp src\c_api.cpp
 
       - name: CLI smoke test
         shell: cmd
