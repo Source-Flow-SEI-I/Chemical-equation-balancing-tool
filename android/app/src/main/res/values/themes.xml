@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- NoActionBar platform theme; the Material 3 look comes from the
+         Compose MaterialTheme applied in MainActivity. No AppCompat/Material
+         Components dependency needed. -->
+    <style name="Theme.ChemBalancer" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

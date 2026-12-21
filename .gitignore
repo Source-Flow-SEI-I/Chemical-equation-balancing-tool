@@ -9,3 +9,11 @@ chembalancer.spec
 # Python
 __pycache__/
 *.pyc
+
+# Android build output
+android/.gradle/
+android/app/build/
+android/app/.cxx/
+local.properties
+*.keystore
+!debug.keystore
