@@ -1,0 +1,11 @@
+# Build output
+build/
+dist/
+*.dll
+*.so
+*.dylib
+chembalancer.spec
+
+# Python
+__pycache__/
+*.pyc
