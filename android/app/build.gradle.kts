@@ -7,6 +7,8 @@ android {
     namespace = "com.chembalancer"
     compileSdk = 34
     ndkVersion = "26.1.10909125"
+    // Produce suixinpei-<buildType>.apk (app display name is 随心配).
+    archivesBaseName = "suixinpei"
 
     defaultConfig {
         applicationId = "com.chembalancer"
@@ -14,8 +16,6 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
-        // Produce suixinpei-<buildType>.apk (app display name is 随心配).
-        archivesBaseName = "suixinpei"
 
         externalNativeBuild {
             cmake {
