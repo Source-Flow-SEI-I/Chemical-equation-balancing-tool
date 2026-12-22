@@ -1,6 +1,6 @@
-# Chemical Equation Balancing Tool
+# 随心配 · Chemical Equation Balancing Tool
 
-化学方程式配平工具。核心配平算法用 **C++** 实现，配两个前端：
+「随心配」是一个化学方程式配平工具，核心配平算法用 **C++** 实现，配两个前端：
 
 - **桌面端**：Python（tkinter）通过 `ctypes` 调用 C++ 共享库
 - **安卓端**：Kotlin + Jetpack Compose **Material 3 + 动态取色（Material You / Monet）**，C++ 内核经 **NDK / JNI** 编进 App
@@ -108,7 +108,7 @@ git tag v1.1.0
 git push origin v1.1.0
 ```
 
-Release 里会包含：`chembalancer-windows.zip`、`app-release.apk`、`app-debug.apk`。
+Release 里会包含：`suixinpei-windows.zip`、`suixinpei-release.apk`、`suixinpei-debug.apk`。
 
 ---
 

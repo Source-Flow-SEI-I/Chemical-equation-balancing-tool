@@ -42,19 +42,19 @@ jobs:
         run: python -c "import app; print(app.balance('Fe + O2 -> Fe2O3'))"
 
       - name: Package with PyInstaller
-        run: python -m PyInstaller --onedir --noconsole --name chembalancer --add-binary "chembalancer.dll;." app.py
+        run: python -m PyInstaller --onedir --noconsole --name suixinpei --add-binary "chembalancer.dll;." app.py
 
       - name: Verify packaged app bundles the DLL
-        run: python -c "import os,sys; p=os.path.join('dist','chembalancer'); assert os.path.isfile(os.path.join(p,'chembalancer.dll')) or os.path.isfile(os.path.join(p,'_internal','chembalancer.dll')), 'DLL missing'; print('DLL bundled OK')"
+        run: python -c "import os,sys; p=os.path.join('dist','suixinpei'); assert os.path.isfile(os.path.join(p,'chembalancer.dll')) or os.path.isfile(os.path.join(p,'_internal','chembalancer.dll')), 'DLL missing'; print('DLL bundled OK')"
 
       - name: Zip distribution
-        run: Compress-Archive -Path dist/chembalancer -DestinationPath chembalancer-windows.zip
+        run: Compress-Archive -Path dist/suixinpei -DestinationPath suixinpei-windows.zip
 
       - name: Upload build artifact (zip)
         uses: actions/upload-artifact@v4
         with:
-          name: chembalancer-windows
-          path: chembalancer-windows.zip
+          name: suixinpei-windows
+          path: suixinpei-windows.zip
 
   build-linux:
     runs-on: ubuntu-latest
@@ -86,7 +86,7 @@ jobs:
       - name: Download Windows build (zip)
         uses: actions/download-artifact@v4
         with:
-          name: chembalancer-windows
+          name: suixinpei-windows
           path: release/
 
       - name: Create GitHub release (发行版)
@@ -94,4 +94,4 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            release/chembalancer-windows.zip
+            release/suixinpei-windows.zip

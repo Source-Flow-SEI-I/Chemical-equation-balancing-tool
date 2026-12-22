@@ -103,12 +103,12 @@ fun BalancerScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            "化学方程式配平器",
+            "随心配",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold
         )
         Text(
-            "核心: C++ (NDK/JNI)  ·  前端: Material 3 + 动态取色  ·  " +
+            "化学方程式配平器  ·  C++ (NDK/JNI) 内核  ·  Material 3 动态取色  ·  " +
                 "箭头 ->  =  =>  ·  电荷: SO4^2- / H+ / OH-",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""化学方程式配平器 — 图形前端。
+"""随心配 — 化学方程式配平器（图形前端）。
 
 核心配平逻辑由 C++ 共享库实现，本文件通过 ctypes 调用它，
 并用 tkinter 提供 Windows 下的图形界面。
@@ -7,7 +7,7 @@
 运行开发版:
     python app.py
 打包版 (PyInstaller, Windows):
-    build\\chembalancer.exe
+    build\\suixinpei.exe
 """
 import os
 import sys
@@ -153,7 +153,7 @@ EXAMPLES = [
 class BalancerApp:
     def __init__(self, root):
         self.root = root
-        root.title("化学方程式配平器")
+        root.title("随心配 · 化学方程式配平器")
         root.geometry("560x360")
         root.minsize(460, 300)
 
@@ -168,9 +168,9 @@ class BalancerApp:
     def _build_header(self, pad):
         f = ttk.Frame(self.root)
         f.pack(fill="x", **pad)
-        ttk.Label(f, text="化学方程式配平器",
+        ttk.Label(f, text="随心配",
                   font=("Microsoft YaHei", 15, "bold")).pack(anchor="w")
-        ttk.Label(f, text="核心: C++  ·  前端: Python / tkinter  ·  "
+        ttk.Label(f, text="化学方程式配平器  ·  核心: C++  ·  前端: Python / tkinter  ·  "
                           "箭头可用 ->  =  =>",
                   foreground="#666").pack(anchor="w")
 
