@@ -27,3 +27,8 @@ target_compile_definitions(chembalancer_jni PRIVATE CHEM_BALANCER_EXPORTS)
 
 find_library(log-lib log)
 target_link_libraries(chembalancer_jni PRIVATE ${log-lib})
+
+# 16 KB memory page size (Android 15+): align shared-library sections to 16 KB
+# so libchembalancer_jni.so loads on 16 KB-page devices. Pair with
+# android:extractNativeLibs="false" in the manifest.
+target_link_options(chembalancer_jni PRIVATE "LINKER:-z,max-page-size=16384")

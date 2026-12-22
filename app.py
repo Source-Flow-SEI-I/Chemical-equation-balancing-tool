@@ -88,6 +88,12 @@ _lib.che_parse_formula.argtypes = [ctypes.c_char_p, ctypes.c_char_p,
                                    ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
 _lib.che_parse_formula.restype = ctypes.c_int
 
+# void che_balance_auto(const char*, char*, int, char*, int, char*, int)
+_lib.che_balance_auto.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int,
+                                  ctypes.c_char_p, ctypes.c_int,
+                                  ctypes.c_char_p, ctypes.c_int]
+_lib.che_balance_auto.restype = ctypes.c_int
+
 _OK, _ERR_INPUT, _ERR_NOSOL, _ERR_BUF = 0, 1, 2, 3
 
 
@@ -101,6 +107,21 @@ def balance(equation):
         return True, out.value.decode("utf-8")
     detail = err.value.decode("utf-8", "replace") or "unknown error"
     return False, detail
+
+
+def balance_auto(equation):
+    """Balance, auto-adding H2O/H2 for atom + charge balance.
+
+    Returns (ok, equation, note) on success, else (False, '', error).
+    """
+    out = ctypes.create_string_buffer(8192)
+    note = ctypes.create_string_buffer(1024)
+    err = ctypes.create_string_buffer(1024)
+    rc = _lib.che_balance_auto(equation.encode("utf-8"), out, len(out),
+                               note, len(note), err, len(err))
+    if rc == _OK:
+        return True, out.value.decode("utf-8"), note.value.decode("utf-8")
+    return False, "", (err.value.decode("utf-8", "replace") or "无法配平")
 
 
 def parse_formula(formula):
@@ -123,6 +144,9 @@ EXAMPLES = [
     "Al + H2SO4 -> Al2(SO4)3 + H2",
     "KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2",
     "C3H8 + O2 -> CO2 + H2O",
+    "C2H5OH + O2 -> CO2",
+    "H+ + OH- -> H2O",
+    "MnO4^- + Fe^2+ + H+ -> Mn^2+ + Fe^3+",
 ]
 
 
@@ -164,6 +188,9 @@ class BalancerApp:
             side="left")
         ttk.Button(row, text="清空", command=self._clear).pack(
             side="left", padx=(8, 0))
+        self.auto = tk.BooleanVar(self.root, value=False)
+        ttk.Checkbutton(f, text="自动配水与氢气（电中性）",
+                        variable=self.auto).pack(anchor="w", padx=8, pady=(0, 4))
 
     def _build_result(self, pad):
         f = ttk.LabelFrame(self.root, text=" 配平结果 ")
@@ -209,6 +236,15 @@ class BalancerApp:
         eq = self.entry.get().strip()
         if not eq:
             messagebox.showinfo("提示", "请先输入方程式。")
+            return
+        if self.auto.get():
+            ok, equation, note = balance_auto(eq)
+            if ok:
+                self._set_result(equation + "\n（" + note + "）")
+                return
+            self._set_result("无法配平: " + note)
+            self.root.after(0, lambda: messagebox.showerror(
+                "无法配平", note))
             return
         ok, msg = balance(eq)
         if ok:

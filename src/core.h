@@ -53,6 +53,19 @@ using Composition = std::map<std::string, std::int64_t>;
 // Supports nested parentheses/brackets and subscripts.
 Composition parseFormula(const std::string& formula);
 
+// A species with its (optional) ionic charge stripped out.
+struct ChargedSpecies {
+    std::string name;        // original token, e.g. "SO4^2-" or "H+"
+    std::string formula;     // formula part without charge, e.g. "SO4", "H"
+    Composition comp;        // element -> count for the formula part
+    std::int64_t charge;     // net charge (+1, -2, 0, ...)
+};
+
+// Splits a species token into (formula part, charge). Supports the caret form
+// "SO4^2-" / "Fe^3+" / "Na^+" and a bare trailing sign for +/-1 ("H+", "OH-").
+// A leading coefficient ("2H2") is stripped like in parseFormula.
+ChargedSpecies parseSpecies(const std::string& raw);
+
 struct Species {
     std::string name;      // original formula, e.g. "Ca(OH)2"
     Composition comp;      // element -> count
@@ -68,6 +81,26 @@ struct BalanceResult {
 // allowed via a separator list) and returns minimal positive integer coefficients.
 // Throws std::runtime_error with a human-readable message on failure.
 BalanceResult balanceEquation(const std::vector<std::string>& reactants,
+                              const std::vector<std::string>& products);
+
+// Result of the auto water/hydrogen balancer.
+struct AutoBalanceResult {
+    std::vector<ChargedSpecies> species; // original reactants then products
+    std::vector<std::int64_t> coeffs;    // coefficient per species (all > 0)
+    std::int64_t h2oLeft, h2oRight;       // H2O added to each side (0 if none)
+    std::int64_t h2Left, h2Right;         // H2 added to each side (0 if none)
+    std::int64_t chargeLeft, chargeRight; // total ionic charge per side
+    bool chargeNeutral;                    // chargeLeft == chargeRight
+    std::string equation;                 // fully formatted, e.g. "C2H5OH + 3O2 -> 2CO2 + 3H2O"
+    std::string note;                     // human note (what was added / charge status)
+};
+
+// Balances the reaction, automatically adding H2O and/or H2 to either side as
+// needed so that every element and the total charge balance (charge
+// neutrality). H2O/H2 are neutral, so they fix H and O atoms; the charge of
+// the given species must itself be consistent for the equation to be neutral.
+// Throws std::runtime_error if it cannot be balanced even with H2O/H2.
+AutoBalanceResult balanceAuto(const std::vector<std::string>& reactants,
                               const std::vector<std::string>& products);
 
 // Splits an equation string like "H2 + O2 -> H2O" on the first occurrence of

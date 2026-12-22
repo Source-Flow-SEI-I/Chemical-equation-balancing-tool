@@ -40,6 +40,13 @@ CHEM_API int che_parse_formula(const char* formula,
                                char* out, int out_size,
                                char* err, int err_size);
 
+// Auto-balance, adding H2O/H2 as needed for atom + charge balance.
+// Fills `out` with the balanced equation and `note` with what was added.
+CHEM_API int che_balance_auto(const char* equation,
+                              char* out, int out_size,
+                              char* note, int note_size,
+                              char* err, int err_size);
+
 #ifdef __cplusplus
 }
 #endif

@@ -93,21 +93,71 @@ Composition parseFormula(const std::string& formula) {
     return stack.back();
 }
 
+ChargedSpecies parseSpecies(const std::string& raw) {
+    std::string tok = trim(raw);
+    ChargedSpecies cs;
+    cs.name = raw;
+    std::string formulaPart;
+    std::int64_t charge = 0;
+
+    size_t caret = tok.find('^');
+    if (caret != std::string::npos) {
+        // Caret form: "SO4^2-", "Fe^3+", "Na^+".
+        formulaPart = tok.substr(0, caret);
+        std::string cstr = tok.substr(caret + 1);
+        std::string digits;
+        char sign = 0;
+        for (char d : cstr) {
+            if (std::isdigit(static_cast<unsigned char>(d))) digits += d;
+            else if (d == '+' || d == '-') sign = d;
+        }
+        if (sign == 0)
+            throw std::runtime_error("bad charge notation in '" + raw + "'");
+        std::int64_t mag = digits.empty() ? 1 : std::stoll(digits);
+        charge = (sign == '+') ? mag : -mag;
+    } else if (!tok.empty() && (tok.back() == '+' || tok.back() == '-')) {
+        // Bare trailing sign means +/-1: "H+", "OH-", "Na+".
+        charge = (tok.back() == '+') ? 1 : -1;
+        formulaPart = tok.substr(0, tok.size() - 1);
+    } else {
+        charge = 0;
+        formulaPart = tok;
+    }
+    cs.formula = formulaPart;
+    cs.charge = charge;
+    cs.comp = parseFormula(formulaPart);  // also strips any leading coefficient
+    return cs;
+}
+
 static std::vector<std::string> splitPlus(const std::string& side) {
+    // A '+' is a species SEPARATOR only when it is preceded by whitespace (or
+    // is the first character). A '+' glued to a formula (no space before) is a
+    // charge suffix, e.g. "H+", and stays with the token. '|' is always a
+    // separator.
     std::vector<std::string> out;
     std::string cur;
-    for (char c : side) {
-        if (c == '+' || c == '|') {  // '|' tolerated as an alternative split
-            out.push_back(trim(cur));
+    for (size_t i = 0; i < side.size(); ++i) {
+        char c = side[i];
+        if (c == '|') {
+            out.push_back(cur);
             cur.clear();
+        } else if (c == '+') {
+            bool precededBySpace = (i == 0) ||
+                std::isspace(static_cast<unsigned char>(side[i - 1]));
+            if (precededBySpace) {
+                out.push_back(cur);
+                cur.clear();
+            } else {
+                cur += c;  // charge suffix, keep with the token
+            }
         } else {
             cur += c;
         }
     }
-    out.push_back(trim(cur));
+    out.push_back(cur);
     std::vector<std::string> res;
     for (auto& t : out)
-        if (!t.empty()) res.push_back(t);
+        if (!trim(t).empty()) res.push_back(trim(t));
     if (res.empty()) throw std::runtime_error("empty side in equation");
     return res;
 }
@@ -262,6 +312,170 @@ BalanceResult balanceEquation(const std::vector<std::string>& reactants,
     os << " -> ";
     writeSide(rSplit, n);
     res.equation = os.str();
+    return res;
+}
+
+AutoBalanceResult balanceAuto(const std::vector<std::string>& reactants,
+                             const std::vector<std::string>& products) {
+    // Parse all species with charges; reactants first, then products.
+    std::vector<ChargedSpecies> sp;
+    for (auto& s : reactants) sp.push_back(parseSpecies(s));
+    for (auto& s : products) sp.push_back(parseSpecies(s));
+    int n = static_cast<int>(sp.size());
+    int rSplit = static_cast<int>(reactants.size());
+
+    // Element list; H and O are always present because H2O/H2 introduce them.
+    std::set<std::string> elset;
+    for (auto& s : sp)
+        for (auto& kv : s.comp) elset.insert(kv.first);
+    elset.insert("H");
+    elset.insert("O");
+    std::vector<std::string> elements(elset.begin(), elset.end());
+    auto indexOf = [&](const std::string& e) {
+        for (int i = 0; i < static_cast<int>(elements.size()); ++i)
+            if (elements[i] == e) return i;
+        return -1;
+    };
+    int idxH = indexOf("H"), idxO = indexOf("O");
+    int m = static_cast<int>(elements.size());
+
+    // Matrix A: (m element rows + 1 charge row) x (n given + 4 aux columns).
+    // Aux columns: n+0 h2oL, n+1 h2oR, n+2 h2L, n+3 h2R (signed to that side).
+    int cols = n + 4;
+    std::vector<std::vector<Frac>> A(m + 1, std::vector<Frac>(cols, Frac(0)));
+    for (int c = 0; c < n; ++c) {
+        int sgn = (c < rSplit) ? 1 : -1;
+        for (int r = 0; r < m; ++r) {
+            auto it = sp[c].comp.find(elements[r]);
+            if (it != sp[c].comp.end()) A[r][c] = Frac(sgn * it->second, 1);
+        }
+        A[m][c] = Frac(sgn * sp[c].charge, 1);
+    }
+    if (idxO >= 0) { A[idxO][n + 0] = Frac(1);  A[idxO][n + 1] = Frac(-1); }
+    if (idxH >= 0) {
+        A[idxH][n + 0] = Frac(2);  A[idxH][n + 1] = Frac(-2);
+        A[idxH][n + 2] = Frac(2);  A[idxH][n + 3] = Frac(-2);
+    }
+
+    std::vector<int> pivots;
+    rref(A, pivots);
+    std::vector<int> isPivot(cols, 0);
+    for (int p : pivots) isPivot[p] = 1;
+    std::vector<int> freeCols;
+    for (int c = 0; c < cols; ++c) if (!isPivot[c]) freeCols.push_back(c);
+    if (freeCols.empty())
+        throw std::runtime_error("equation is overdetermined; cannot balance "
+                                 "even with H2O/H2");
+
+    // Enumerate non-empty subsets of the free variables; for each, solve, and
+    // keep the candidate with the least water/hydrogen usage.
+    auto solveFor = [&](const std::vector<int>& freeSet) {
+        std::vector<Frac> x(cols, Frac(0));
+        for (int j : freeSet) x[j] = Frac(1);
+        for (int pi = 0; pi < static_cast<int>(pivots.size()); ++pi) {
+            int p = pivots[pi];
+            Frac val = Frac(0);
+            for (int j : freeSet) val = val - A[pi][j] * x[j];
+            x[p] = val;
+        }
+        return x;
+    };
+
+    struct Cand { std::vector<std::int64_t> intv; int auxSum; int total; };
+    Cand best;
+    bool haveBest = false;
+    int fcount = static_cast<int>(freeCols.size());
+    for (int mask = 1; mask < (1 << fcount); ++mask) {
+        std::vector<int> freeSet;
+        for (int b = 0; b < fcount; ++b)
+            if (mask & (1 << b)) freeSet.push_back(freeCols[b]);
+        std::vector<Frac> xf = solveFor(freeSet);
+        std::int64_t lcm = 1;
+        for (int c = 0; c < cols; ++c) lcm = std::lcm(lcm, xf[c].den);
+        std::vector<std::int64_t> intv(cols);
+        for (int c = 0; c < cols; ++c) intv[c] = xf[c].num * (lcm / xf[c].den);
+        std::int64_t g = 0;
+        for (int c = 0; c < cols; ++c) g = std::gcd(g, intv[c] < 0 ? -intv[c] : intv[c]);
+        if (g != 0) for (int c = 0; c < cols; ++c) intv[c] /= g;
+        // Make the given species all positive.
+        int gneg = 0, gpos = 0;
+        for (int c = 0; c < n; ++c) {
+            if (intv[c] < 0) ++gneg;
+            else if (intv[c] > 0) ++gpos;
+        }
+        if (gneg > 0 && gpos > 0) continue;        // mixed sign: not a valid ray
+        if (gneg > 0) for (int c = 0; c < cols; ++c) intv[c] = -intv[c];
+        bool ok = true;
+        for (int c = 0; c < n; ++c) if (intv[c] <= 0) { ok = false; break; }
+        if (!ok) continue;
+        for (int c = n; c < cols; ++c) if (intv[c] < 0) { ok = false; break; }
+        if (!ok) continue;
+        int auxSum = static_cast<int>(intv[n + 0] + intv[n + 1] + intv[n + 2] + intv[n + 3]);
+        int total = 0;
+        for (int c = 0; c < cols; ++c) total += intv[c];
+        if (!haveBest || auxSum < best.auxSum ||
+            (auxSum == best.auxSum && total < best.total)) {
+            best.intv = intv; best.auxSum = auxSum; best.total = total;
+            haveBest = true;
+        }
+    }
+    if (!haveBest)
+        throw std::runtime_error("equation cannot be balanced even with H2O "
+                                 "and H2 (atoms or charge inconsistent)");
+
+    AutoBalanceResult res;
+    res.species = sp;
+    res.coeffs.assign(best.intv.begin(), best.intv.begin() + n);
+    res.h2oLeft = best.intv[n + 0];
+    res.h2oRight = best.intv[n + 1];
+    res.h2Left = best.intv[n + 2];
+    res.h2Right = best.intv[n + 3];
+    res.chargeLeft = 0;
+    res.chargeRight = 0;
+    for (int c = 0; c < n; ++c) {
+        if (c < rSplit) res.chargeLeft += best.intv[c] * sp[c].charge;
+        else res.chargeRight += best.intv[c] * sp[c].charge;
+    }
+    res.chargeNeutral = (res.chargeLeft == res.chargeRight);
+
+    // Format the equation, placing H2O/H2 on the side where they were added.
+    std::ostringstream os;
+    bool any = false;
+    auto addTerm = [&](std::int64_t coeff, const std::string& name) {
+        if (coeff <= 0) return;
+        if (any) os << " + ";
+        if (coeff != 1) os << coeff;
+        os << name;
+        any = true;
+    };
+    for (int c = 0; c < rSplit; ++c) addTerm(best.intv[c], trim(sp[c].name));
+    addTerm(res.h2oLeft, "H2O");
+    addTerm(res.h2Left, "H2");
+    os << " -> ";
+    any = false;
+    for (int c = rSplit; c < n; ++c) addTerm(best.intv[c], trim(sp[c].name));
+    addTerm(res.h2oRight, "H2O");
+    addTerm(res.h2Right, "H2");
+    res.equation = os.str();
+
+    // Note what was added and the charge status.
+    std::ostringstream ns;
+    bool addedAny = false;
+    auto noteAdd = [&](std::int64_t c, const char* side, const char* what) {
+        if (c <= 0) return;
+        ns << (addedAny ? "; " : "") << "added " << c << " " << what
+           << " (" << side << ")";
+        addedAny = true;
+    };
+    noteAdd(res.h2oLeft, "left", "H2O");
+    noteAdd(res.h2oRight, "right", "H2O");
+    noteAdd(res.h2Left, "left", "H2");
+    noteAdd(res.h2Right, "right", "H2");
+    res.note = addedAny ? ns.str() : "no water/hydrogen needed";
+    if (!res.chargeNeutral)
+        res.note += "  [charge not neutral: left=" +
+                    std::to_string(res.chargeLeft) + " right=" +
+                    std::to_string(res.chargeRight) + "]";
     return res;
 }
 

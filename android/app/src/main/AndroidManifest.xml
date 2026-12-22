@@ -5,6 +5,7 @@
         android:allowBackup="true"
         android:label="化学方程式配平器"
         android:supportsRtl="true"
+        android:extractNativeLibs="false"
         android:theme="@style/Theme.ChemBalancer">
 
         <activity
